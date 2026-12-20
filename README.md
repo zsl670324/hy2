@@ -71,3 +71,23 @@ chmod +x hy2.sh
 ## 声明
 
 本项目仅供学习交流与网络调试使用，请遵守所在地区法律法规。
+
+## Hysteria2 + VLESS Reality 双协议版（setup-hy2-vless.sh）
+
+同时安装 Hysteria2（UDP 443，salamander obfs）与 VLESS Reality（TCP 443，XTLS Vision），双协议共存互为备份。支持域名申请 Let's Encrypt 证书并自动续期（acme.sh），无域名则自签证书 + pinSHA256 指纹锁定；自动启用 BBR + fq 与网络调优，内存 <2G 时自动创建 1G Swap。
+
+一键安装（无域名）：
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/zsl670324/hy2/main/setup-hy2-vless.sh)
+```
+
+一键安装（有域名，先把域名解析到 VPS 公网 IP，安全组放行 TCP 80/443 + UDP 443）：
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/zsl670324/hy2/main/setup-hy2-vless.sh) --domain example.com --email you@example.com
+```
+
+可选参数：`--sni <Reality借用域名>`（默认 www.microsoft.com）、`--hy2-port <UDP端口>`、`--vless-port <TCP端口>`、`--swap 2G`、`--no-bbr`。
+
+安装完成后客户端链接保存在服务器 `/root/proxy-links.txt`。适用于 Ubuntu/Debian + root + systemd 的 VPS。
