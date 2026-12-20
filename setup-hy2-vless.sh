@@ -134,7 +134,7 @@ if [ -n "$DOMAIN" ]; then
   "$ACME" --set-default-ca --server letsencrypt
   # 80 端口临时放行
   if command -v ufw >/dev/null && ufw status | grep -qi "Status: active"; then ufw allow 80/tcp; fi
-  "$ACME" --issue --standalone -d "$DOMAIN" --keylength ec-256 || {
+  "$ACME" --issue --standalone -d "$DOMAIN" --keylength ec-384 || {
     echo "证书申请失败：检查域名解析与 80 端口（云厂商安全组）" >&2; exit 1; }
   install -d /etc/hysteria
   "$ACME" --install-cert -d "$DOMAIN" --ecc \
