@@ -259,8 +259,9 @@ fi
 
 # ---------- 启动服务 ----------
 log "启动服务"
-systemctl enable --now hysteria-server.service
-systemctl enable --now xray
+systemctl enable hysteria-server.service xray
+systemctl restart hysteria-server.service
+systemctl restart xray
 sleep 2
 systemctl --no-pager is-active hysteria-server.service xray
 ss -tulnp | grep -E ":(${HY2_PORT}|${VLESS_PORT})\b" || true
