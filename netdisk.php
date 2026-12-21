@@ -1,0 +1,133 @@
+<?php
+// huxiao 私有网盘 - 单文件 PHP
+session_start();
+$BASE = dirname(__DIR__);
+$FILES = $BASE . '/files';
+$HASH_FILE = $BASE . '/pass.hash';
+if (!is_dir($FILES)) mkdir($FILES, 0755, true);
+$PASS_HASH = trim(@file_get_contents($HASH_FILE));
+
+function authed() { return !empty($_SESSION['ok']); }
+function safe_name($n) { $n = basename($n); return preg_replace('/[\/\\\\\0]/', '_', $n); }
+function human($b) { $u=['B','KB','MB','GB','TB']; $i=0; while($b>=1024 && $i<4){$b/=1024;$i++;} return round($b, $i?1:0).' '.$u[$i]; }
+function dir_size($d){ $s=0; foreach(scandir($d) as $f){ if($f[0]==='.')continue; $p="$d/$f"; $s+= is_dir($p)?dir_size($p):filesize($p);} return $s; }
+
+// 登录/退出
+if (isset($_POST['login'])) {
+    if ($PASS_HASH && password_verify($_POST['password'] ?? '', $PASS_HASH)) {
+        $_SESSION['ok'] = true; header('Location: ./'); exit;
+    }
+    $err = '密码错误';
+}
+if (isset($_GET['logout'])) { session_destroy(); header('Location: ./'); exit; }
+
+if (authed()) {
+    // 下载
+    if (isset($_GET['dl'])) {
+        $f = $FILES . '/' . safe_name($_GET['dl']);
+        if (is_file($f)) {
+            header('Content-Type: application/octet-stream');
+            header('Content-Length: ' . filesize($f));
+            header('Content-Disposition: attachment; filename*=UTF-8\'\'' . rawurlencode(basename($f)));
+            readfile($f); exit;
+        }
+        http_response_code(404); exit('文件不存在');
+    }
+    // 上传
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_FILES['files'])) {
+        $done = 0;
+        foreach ($_FILES['files']['name'] as $i => $name) {
+            if ($_FILES['files']['error'][$i] === UPLOAD_ERR_OK) {
+                $dest = $FILES . '/' . safe_name($name);
+                if (file_exists($dest)) $dest = $FILES . '/' . pathinfo($name, PATHINFO_FILENAME) . '-' . date('His') . '.' . pathinfo($name, PATHINFO_EXTENSION);
+                if (move_uploaded_file($_FILES['files']['tmp_name'][$i], $dest)) $done++;
+            }
+        }
+        header('Content-Type: application/json'); echo json_encode(['ok' => $done]); exit;
+    }
+    // 删除
+    if (isset($_POST['del'])) {
+        $f = $FILES . '/' . safe_name($_POST['del']);
+        if (is_file($f)) unlink($f);
+        header('Location: ./'); exit;
+    }
+}
+$list = [];
+if (authed()) {
+    foreach (scandir($FILES) as $f) {
+        if ($f[0] === '.') continue;
+        $p = "$FILES/$f"; if (!is_file($p)) continue;
+        $list[] = ['name'=>$f,'size'=>filesize($p),'time'=>filemtime($p)];
+    }
+    usort($list, fn($a,$b)=>$b['time']-$a['time']);
+}
+$used = authed() ? dir_size($FILES) : 0;
+?>
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>huxiao 网盘</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#eef2ff;--card:rgba(255,255,255,.72);--text:#17203a;--muted:#68738f;--accent:#4f6df5;--accent2:#9b5cf6;--border:rgba(90,110,180,.18)}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1120;--card:rgba(28,34,58,.78);--text:#eef1ff;--muted:#9aa5c4;--border:rgba(150,165,220,.18)}}
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(900px 500px at 15% -5%,#b9c8ff88,transparent),radial-gradient(800px 500px at 95% 10%,#e3b8ff66,transparent),var(--bg);color:var(--text);min-height:100vh;padding:28px 16px 60px}
+.wrap{max-width:880px;margin:0 auto}
+h1{font-size:34px;font-weight:800;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);margin:6px 0 22px;font-size:14px}
+.card{background:var(--card);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:26px;padding:22px;box-shadow:0 14px 40px rgba(60,80,160,.12)}
+.login{max-width:380px;margin:12vh auto}
+input[type=password]{width:100%;padding:14px 18px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:16px;outline:none;margin:14px 0}
+.btn{display:inline-block;border:0;cursor:pointer;padding:12px 22px;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;font-size:15px;font-weight:600}
+.btn:active{transform:scale(.97)}
+.err{color:#e5484d;font-size:14px}
+.drop{border:2px dashed var(--border);border-radius:22px;padding:30px;text-align:center;color:var(--muted);cursor:pointer;transition:.2s;margin-bottom:20px}
+.drop.over{border-color:var(--accent);background:rgba(79,109,245,.08);color:var(--text)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:12px 8px;border-bottom:1px solid var(--border);text-align:left;word-break:break-all}
+th{color:var(--muted);font-weight:600}
+a{color:var(--accent);text-decoration:none;font-weight:600}
+.del{background:none;border:0;color:#e5484d;cursor:pointer;font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+#prog{display:none;height:8px;border-radius:99px;background:var(--border);overflow:hidden;margin-bottom:16px}
+#bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .2s}
+.empty{text-align:center;color:var(--muted);padding:34px 0}
+</style></head><body><div class="wrap">
+<?php if (!authed()): ?>
+<div class="card login"><h1>huxiao 网盘</h1><p class="sub">私有网盘，请输入密码</p>
+<?php if (!empty($err)) echo '<p class="err">'.htmlspecialchars($err).'</p>'; ?>
+<form method="post"><input type="password" name="password" placeholder="密码" autofocus autocomplete="current-password">
+<button class="btn" name="login" value="1" style="width:100%">登录</button></form></div>
+<?php else: ?>
+<div class="top"><div><h1>huxiao 网盘</h1><p class="sub">已用 <?=human($used)?> · <?=count($list)?> 个文件 · Altare 波特兰</p></div>
+<a href="?logout=1">退出</a></div>
+<div class="card">
+<div class="drop" id="drop">点击选择文件，或拖到这里上传（单文件最大 512MB）</div>
+<input type="file" id="picker" multiple hidden>
+<div id="prog"><div id="bar"></div></div>
+<?php if (!$list): ?><div class="empty">暂无文件，上传第一个吧</div><?php else: ?>
+<table><tr><th>文件名</th><th>大小</th><th>时间</th><th></th></tr>
+<?php foreach ($list as $f): ?><tr>
+<td><a href="?dl=<?=urlencode($f['name'])?>"><?=htmlspecialchars($f['name'])?></a></td>
+<td><?=human($f['size'])?></td><td><?=date('Y-m-d H:i',$f['time'])?></td>
+<td><form method="post" onsubmit="return confirm('删除这个文件？')"><button class="del" name="del" value="<?=htmlspecialchars($f['name'])?>">删除</button></form></td>
+</tr><?php endforeach; ?></table><?php endif; ?>
+</div>
+<script>
+const drop=document.getElementById('drop'),picker=document.getElementById('picker');
+drop.onclick=()=>picker.click();
+picker.onchange=()=>upload(picker.files);
+['dragover','dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.toggle('over',e==='dragover');if(e==='drop')upload(ev.dataTransfer.files);}));
+function upload(files){
+  if(!files.length)return;
+  const fd=new FormData();[...files].forEach(f=>fd.append('files[]',f));
+  const xhr=new XMLHttpRequest();xhr.open('POST','./');
+  const prog=document.getElementById('prog'),bar=document.getElementById('bar');prog.style.display='block';
+  xhr.upload.onprogress=e=>{if(e.lengthComputable)bar.style.width=(e.loaded/e.total*100)+'%';};
+  xhr.onload=()=>location.reload();
+  xhr.onerror=()=>{alert('上传失败');prog.style.display='none';};
+  xhr.send(fd);
+}
+</script>
+<?php endif; ?>
+</div></body></html>
