@@ -22,28 +22,57 @@ if (isset($_POST['login'])) {
 if (isset($_GET['logout'])) { session_destroy(); header('Location: ./'); exit; }
 
 if (authed()) {
-    // 下载
+    // 下载（支持 Range 断点续传）
     if (isset($_GET['dl'])) {
         $f = $FILES . '/' . safe_name($_GET['dl']);
-        if (is_file($f)) {
-            header('Content-Type: application/octet-stream');
-            header('Content-Length: ' . filesize($f));
-            header('Content-Disposition: attachment; filename*=UTF-8\'\'' . rawurlencode(basename($f)));
-            readfile($f); exit;
+        if (!is_file($f)) { http_response_code(404); exit('文件不存在'); }
+        $size = filesize($f); $start = 0; $end = $size - 1;
+        if (isset($_SERVER['HTTP_RANGE']) && preg_match('/bytes=(\d*)-(\d*)/', $_SERVER['HTTP_RANGE'], $m)) {
+            if ($m[1] !== '') $start = (int)$m[1];
+            if ($m[2] !== '') $end = min((int)$m[2], $size - 1);
+            if ($start > $end) { http_response_code(416); header("Content-Range: bytes */$size"); exit; }
+            http_response_code(206);
+            header("Content-Range: bytes $start-$end/$size");
         }
-        http_response_code(404); exit('文件不存在');
+        header('Accept-Ranges: bytes');
+        header('Content-Type: application/octet-stream');
+        header('Content-Length: ' . ($end - $start + 1));
+        header('Content-Disposition: attachment; filename*=UTF-8\'\'' . rawurlencode(basename($f)));
+        $fp = fopen($f, 'rb'); fseek($fp, $start); $left = $end - $start + 1;
+        while ($left > 0 && !feof($fp)) { $buf = fread($fp, min(1048576, $left)); echo $buf; flush(); $left -= strlen($buf); }
+        fclose($fp); exit;
     }
-    // 上传
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_FILES['files'])) {
-        $done = 0;
-        foreach ($_FILES['files']['name'] as $i => $name) {
-            if ($_FILES['files']['error'][$i] === UPLOAD_ERR_OK) {
-                $dest = $FILES . '/' . safe_name($name);
-                if (file_exists($dest)) $dest = $FILES . '/' . pathinfo($name, PATHINFO_FILENAME) . '-' . date('His') . '.' . pathinfo($name, PATHINFO_EXTENSION);
-                if (move_uploaded_file($_FILES['files']['tmp_name'][$i], $dest)) $done++;
-            }
+    // 分片上传（不限大小，可断点续传）
+    $CHUNKS = $BASE . '/chunks';
+    if (!is_dir($CHUNKS)) mkdir($CHUNKS, 0755, true);
+    if (isset($_GET['action'])) {
+        header('Content-Type: application/json');
+        $id = preg_replace('/[^a-zA-Z0-9_-]/', '', $_REQUEST['id'] ?? '');
+        $dir = "$CHUNKS/$id";
+        if ($_GET['action'] === 'status') {
+            $have = [];
+            if ($id && is_dir($dir)) foreach (scandir($dir) as $c) if (is_numeric($c)) $have[] = (int)$c;
+            echo json_encode(['have' => $have]); exit;
         }
-        header('Content-Type: application/json'); echo json_encode(['ok' => $done]); exit;
+        if ($_GET['action'] === 'chunk' && !empty($_FILES['chunk'])) {
+            if (!is_dir($dir)) mkdir($dir, 0755, true);
+            $idx = (int)($_POST['index'] ?? 0);
+            move_uploaded_file($_FILES['chunk']['tmp_name'], "$dir/$idx");
+            echo json_encode(['ok' => $idx]); exit;
+        }
+        if ($_GET['action'] === 'complete') {
+            $name = safe_name($_POST['name'] ?? 'file');
+            $total = (int)($_POST['total'] ?? 0);
+            $dest = "$FILES/$name";
+            if (file_exists($dest)) $dest = $FILES . '/' . pathinfo($name, PATHINFO_FILENAME) . '-' . date('His') . '.' . pathinfo($name, PATHINFO_EXTENSION);
+            $out = fopen($dest, 'wb');
+            for ($i = 0; $i < $total; $i++) {
+                if (!is_file("$dir/$i")) { fclose($out); unlink($dest); echo json_encode(['error' => "missing $i"]); exit; }
+                fwrite($out, file_get_contents("$dir/$i")); unlink("$dir/$i");
+            }
+            fclose($out); @rmdir($dir);
+            echo json_encode(['ok' => basename($dest), 'size' => filesize($dest)]); exit;
+        }
     }
     // 修改密码
     if (isset($_POST['chgpass'])) {
@@ -120,7 +149,8 @@ a{color:var(--accent);text-decoration:none;font-weight:600}
 <button class="btn" type="button" style="background:none;color:var(--muted)" onclick="document.getElementById('chg').style.display='none'">取消</button>
 </form></div>
 <div class="card">
-<div class="drop" id="drop">点击选择文件，或拖到这里上传（单文件最大 512MB）</div>
+<div class="drop" id="drop">点击选择文件，或拖到这里上传（不限大小，支持断点续传）</div>
+<p class="sub" id="upstat"></p>
 <input type="file" id="picker" multiple hidden>
 <div id="prog"><div id="bar"></div></div>
 <?php if (!$list): ?><div class="empty">暂无文件，上传第一个吧</div><?php else: ?>
@@ -136,15 +166,39 @@ const drop=document.getElementById('drop'),picker=document.getElementById('picke
 drop.onclick=()=>picker.click();
 picker.onchange=()=>upload(picker.files);
 ['dragover','dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.toggle('over',e==='dragover');if(e==='drop')upload(ev.dataTransfer.files);}));
-function upload(files){
-  if(!files.length)return;
-  const fd=new FormData();[...files].forEach(f=>fd.append('files[]',f));
-  const xhr=new XMLHttpRequest();xhr.open('POST','./');
-  const prog=document.getElementById('prog'),bar=document.getElementById('bar');prog.style.display='block';
-  xhr.upload.onprogress=e=>{if(e.lengthComputable)bar.style.width=(e.loaded/e.total*100)+'%';};
-  xhr.onload=()=>location.reload();
-  xhr.onerror=()=>{alert('上传失败');prog.style.display='none';};
-  xhr.send(fd);
+const CHUNK=5*1024*1024;
+async function upload(files){
+  for(const f of files) await uploadOne(f);
+  location.reload();
+}
+async function uploadOne(f){
+  const prog=document.getElementById('prog'),bar=document.getElementById('bar'),stat=document.getElementById('upstat');
+  prog.style.display='block';
+  const id=(f.name+'-'+f.size+'-'+f.lastModified).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,120);
+  const total=Math.max(1,Math.ceil(f.size/CHUNK));
+  let have=new Set();
+  try{const r=await fetch('./?action=status&id='+encodeURIComponent(id));have=new Set((await r.json()).have);}catch(e){}
+  if(have.size)stat.textContent=f.name+'：续传，已传 '+have.size+'/'+total+' 片';
+  for(let i=0;i<total;i++){
+    if(have.has(i)){bar.style.width=((i+1)/total*100)+'%';continue;}
+    let ok=false;
+    for(let t=0;t<5&&!ok;t++){
+      try{
+        const fd=new FormData();fd.append('id',id);fd.append('index',i);
+        fd.append('chunk',f.slice(i*CHUNK,(i+1)*CHUNK));
+        const r=await fetch('./?action=chunk',{method:'POST',body:fd});
+        ok=r.ok;
+      }catch(e){await new Promise(s=>setTimeout(s,2000));}
+    }
+    if(!ok){stat.textContent=f.name+' 上传中断，重新选择同一文件可续传';throw new Error('chunk fail');}
+    bar.style.width=((i+1)/total*100)+'%';
+    stat.textContent=f.name+'：'+Math.round((i+1)/total*100)+'%';
+  }
+  const fd=new FormData();fd.append('id',id);fd.append('name',f.name);fd.append('total',total);
+  const r=await fetch('./?action=complete',{method:'POST',body:fd});
+  const j=await r.json();
+  if(j.error){stat.textContent='合并失败：'+j.error;throw new Error(j.error);}
+  stat.textContent=f.name+' 上传完成';
 }
 </script>
 <?php endif; ?>
