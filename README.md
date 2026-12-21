@@ -91,3 +91,19 @@ bash <(curl -fsSL https://raw.githubusercontent.com/zsl670324/hy2/main/setup-hy2
 可选参数：`--sni <Reality借用域名>`（默认 www.microsoft.com）、`--hy2-port <UDP端口>`、`--vless-port <TCP端口>`、`--swap 2G`、`--no-bbr`。
 
 安装完成后客户端链接保存在服务器 `/root/proxy-links.txt`。适用于 Ubuntu/Debian + root + systemd 的 VPS。
+
+## 虎啸网盘（netdisk.php + 安卓 App）
+
+私有网盘：密码登录、分片断点续传上传（不限大小）、Range 下载、分享链接、重命名、搜索/分类/排序、JSON API。
+
+服务端一键安装（需要 PHP，脚本会自动尝试安装）：
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/zsl670324/hy2/main/install-netdisk.sh)
+```
+
+可选参数：`--port 8080`（默认 8080）、`--dir /opt/netdisk`（默认）、`--password 你的密码`（不填则随机生成并打印；已有密码时保持不变）。
+
+安装后访问 `http://服务器IP:8080/`，未登录主页可下载安卓 App。
+
+安卓 App：`huxiao-netdisk.apk`（液态玻璃界面、传输中心、多选批量、图片/视频/文本预览、深色模式）。App 内 设置 → 自定义服务器 可填自己的网盘地址。

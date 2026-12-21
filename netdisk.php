@@ -201,7 +201,9 @@ a{color:var(--accent);text-decoration:none;font-weight:600}
 <div class="card login"><h1>☁️ 虎啸网盘</h1><p class="sub">私有网盘，请输入密码</p>
 <?php if (!empty($err)) echo '<p class="err">'.htmlspecialchars($err).'</p>'; ?>
 <form method="post"><input type="password" name="password" placeholder="密码" autofocus autocomplete="current-password">
-<button class="btn" name="login" value="1" style="width:100%">登录</button></form></div>
+<button class="btn" name="login" value="1" style="width:100%">登录</button></form>
+<p style="text-align:center;margin-top:18px"><a href="https://raw.githubusercontent.com/zsl670324/hy2/main/huxiao-netdisk.apk" download>📱 下载安卓 App（虎啸网盘）</a></p>
+</div>
 <?php else: ?>
 <div class="top"><div><h1>☁️ 虎啸网盘</h1><p class="sub">已用 <?=human($used)?> · <?=count($list)?> 个文件 · Altare 波特兰</p></div>
 <span><a href="#" onclick="document.getElementById('chg').style.display='block';return false">修改密码</a> · <a href="?logout=1">退出</a></span></div>
