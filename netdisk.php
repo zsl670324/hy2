@@ -135,6 +135,19 @@ if (authed() || !empty($share_dl)) {
         elseif (file_put_contents($HASH_FILE, password_hash($new, PASSWORD_DEFAULT)) !== false) $msg = '密码已修改，下次登录用新密码';
         else $msg = '保存失败';
     }
+    // 重命名
+    if (isset($_POST['rename_old']) && authed()) {
+        $old = $FILES . '/' . safe_name($_POST['rename_old']);
+        $newName = safe_name($_POST['rename_new'] ?? '');
+        header('Content-Type: application/json');
+        if (!is_file($old)) { http_response_code(404); echo json_encode(['error'=>'文件不存在']); exit; }
+        if ($newName === '' || file_exists("$FILES/$newName")) { http_response_code(409); echo json_encode(['error'=>'新文件名无效或已存在']); exit; }
+        rename($old, "$FILES/$newName");
+        $shares = load_shares($SHARES_FILE);
+        foreach ($shares as $tok => $n) if ($n === basename($old)) $shares[$tok] = $newName;
+        file_put_contents($SHARES_FILE, json_encode($shares));
+        echo json_encode(['ok' => $newName]); exit;
+    }
     // 删除
     if (isset($_POST['del'])) {
         $f = $FILES . '/' . safe_name($_POST['del']);
