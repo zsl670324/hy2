@@ -170,7 +170,7 @@ $used = authed() ? dir_size($FILES) : 0;
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>huxiao 网盘</title>
+<title>虎啸网盘</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--bg:#eef2ff;--card:rgba(255,255,255,.72);--text:#17203a;--muted:#68738f;--accent:#4f6df5;--accent2:#9b5cf6;--border:rgba(90,110,180,.18)}
@@ -198,12 +198,12 @@ a{color:var(--accent);text-decoration:none;font-weight:600}
 .empty{text-align:center;color:var(--muted);padding:34px 0}
 </style></head><body><div class="wrap">
 <?php if (!authed()): ?>
-<div class="card login"><h1>huxiao 网盘</h1><p class="sub">私有网盘，请输入密码</p>
+<div class="card login"><h1>☁️ 虎啸网盘</h1><p class="sub">私有网盘，请输入密码</p>
 <?php if (!empty($err)) echo '<p class="err">'.htmlspecialchars($err).'</p>'; ?>
 <form method="post"><input type="password" name="password" placeholder="密码" autofocus autocomplete="current-password">
 <button class="btn" name="login" value="1" style="width:100%">登录</button></form></div>
 <?php else: ?>
-<div class="top"><div><h1>huxiao 网盘</h1><p class="sub">已用 <?=human($used)?> · <?=count($list)?> 个文件 · Altare 波特兰</p></div>
+<div class="top"><div><h1>☁️ 虎啸网盘</h1><p class="sub">已用 <?=human($used)?> · <?=count($list)?> 个文件 · Altare 波特兰</p></div>
 <span><a href="#" onclick="document.getElementById('chg').style.display='block';return false">修改密码</a> · <a href="?logout=1">退出</a></span></div>
 <?php if (!empty($msg)) echo '<p class="sub" style="color:var(--accent)">'.htmlspecialchars($msg).'</p>'; ?>
 <div class="card" id="chg" style="display:none;margin-bottom:20px">
@@ -215,22 +215,59 @@ a{color:var(--accent);text-decoration:none;font-weight:600}
 <button class="btn" type="button" style="background:none;color:var(--muted)" onclick="document.getElementById('chg').style.display='none'">取消</button>
 </form></div>
 <div class="card">
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+<input id="search" placeholder="搜索文件名或扩展名" style="flex:1;min-width:180px;padding:12px 18px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);outline:none">
+<select id="cat" style="padding:12px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text)">
+<option value="">全部</option><option value="img">图片</option><option value="video">视频</option><option value="doc">文档</option><option value="zip">压缩包</option><option value="audio">音频</option><option value="other">其他</option></select>
+<select id="sort" style="padding:12px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text)">
+<option value="time-desc">时间：最新</option><option value="time-asc">时间：最早</option><option value="name-asc">名称升序</option><option value="name-desc">名称降序</option><option value="size-desc">大小：大到小</option><option value="size-asc">大小：小到大</option></select>
+</div>
 <div class="drop" id="drop">点击选择文件，或拖到这里上传（不限大小，支持断点续传）</div>
 <p class="sub" id="upstat"></p>
 <input type="file" id="picker" multiple hidden>
 <div id="prog"><div id="bar"></div></div>
 <?php if (!$list): ?><div class="empty">暂无文件，上传第一个吧</div><?php else: ?>
 <table><tr><th>文件名</th><th>大小</th><th>时间</th><th></th></tr>
-<?php foreach ($list as $f): ?><tr>
+<?php foreach ($list as $f): ?><tr data-name="<?=htmlspecialchars(strtolower($f['name']))?>" data-size="<?=$f['size']?>" data-time="<?=$f['time']?>">
 <td><a href="?dl=<?=urlencode($f['name'])?>"><?=htmlspecialchars($f['name'])?></a></td>
 <td><?=human($f['size'])?></td><td><?=date('Y-m-d H:i',$f['time'])?></td>
-<td style="white-space:nowrap"><button class="del" style="color:var(--accent)" onclick="shareFile('<?=htmlspecialchars(addslashes($f['name']))?>')">分享</button>
+<td style="white-space:nowrap"><button class="del" style="color:var(--accent)" onclick="renameFile('<?=htmlspecialchars(addslashes($f['name']))?>')">重命名</button>
+<button class="del" style="color:var(--accent)" onclick="shareFile('<?=htmlspecialchars(addslashes($f['name']))?>')">分享</button>
 <?php if (in_array($f['name'], $shared_names)): ?><form method="post" style="display:inline" onsubmit="return confirm('取消这个文件的分享链接？')"><button class="del" name="share_del" value="<?=htmlspecialchars($f['name'])?>">取消分享</button></form><?php endif; ?>
 <form method="post" style="display:inline" onsubmit="return confirm('删除这个文件？')"><button class="del" name="del" value="<?=htmlspecialchars($f['name'])?>">删除</button></form></td>
 </tr><?php endforeach; ?></table><?php endif; ?>
 </div>
 <script>
 const drop=document.getElementById('drop'),picker=document.getElementById('picker');
+function fileCat(n){const e=n.split('.').pop().toLowerCase();
+ if(['jpg','jpeg','png','gif','webp','bmp'].includes(e))return'img';
+ if(['mp4','mkv','mov','avi','webm'].includes(e))return'video';
+ if(['pdf','doc','docx','xls','xlsx','ppt','pptx','txt','md'].includes(e))return'doc';
+ if(['zip','rar','7z','tar','gz'].includes(e))return'zip';
+ if(['mp3','flac','wav','m4a'].includes(e))return'audio';return'other';}
+function applyFilter(){
+ const q=(document.getElementById('search')?.value||'').toLowerCase();
+ const cat=document.getElementById('cat')?.value||'';
+ const sort=document.getElementById('sort')?.value||'time-desc';
+ const table=document.querySelector('table'); if(!table)return;
+ const rows=[...table.querySelectorAll('tr[data-name]')];
+ rows.forEach(r=>{r.style.display=(!q||r.dataset.name.includes(q))&&(!cat||fileCat(r.dataset.name)===cat)?'':'none';});
+ rows.sort((a,b)=>{
+  if(sort==='name-asc')return a.dataset.name.localeCompare(b.dataset.name);
+  if(sort==='name-desc')return b.dataset.name.localeCompare(a.dataset.name);
+  if(sort==='size-desc')return b.dataset.size-a.dataset.size;
+  if(sort==='size-asc')return a.dataset.size-b.dataset.size;
+  if(sort==='time-asc')return a.dataset.time-b.dataset.time;
+  return b.dataset.time-a.dataset.time;});
+ rows.forEach(r=>table.appendChild(r));
+}
+['search','cat','sort'].forEach(id=>document.getElementById(id)?.addEventListener('input',applyFilter));
+async function renameFile(oldName){
+ const nn=prompt('新文件名',oldName); if(!nn||nn===oldName)return;
+ const fd=new FormData();fd.append('rename_old',oldName);fd.append('rename_new',nn);
+ const r=await fetch('./',{method:'POST',body:fd});
+ if(r.ok)location.reload(); else alert('重命名失败');
+}
 drop.onclick=()=>picker.click();
 picker.onchange=()=>upload(picker.files);
 ['dragover','dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.toggle('over',e==='dragover');if(e==='drop')upload(ev.dataTransfer.files);}));
