@@ -12,6 +12,30 @@ function safe_name($n) { $n = basename($n); return preg_replace('/[\/\\\\\0]/', 
 function human($b) { $u=['B','KB','MB','GB','TB']; $i=0; while($b>=1024 && $i<4){$b/=1024;$i++;} return round($b, $i?1:0).' '.$u[$i]; }
 function dir_size($d){ $s=0; foreach(scandir($d) as $f){ if($f[0]==='.')continue; $p="$d/$f"; $s+= is_dir($p)?dir_size($p):filesize($p);} return $s; }
 
+// App API: 登录 / 文件列表（JSON）
+if (isset($_GET['api'])) {
+    header('Content-Type: application/json');
+    if ($_GET['api'] === 'login') {
+        if ($PASS_HASH && password_verify($_POST['password'] ?? '', $PASS_HASH)) {
+            $_SESSION['ok'] = true; echo json_encode(['ok' => true]);
+        } else { http_response_code(401); echo json_encode(['error' => '密码错误']); }
+        exit;
+    }
+    if (!authed()) { http_response_code(401); echo json_encode(['error' => '未登录']); exit; }
+    if ($_GET['api'] === 'list') {
+        $shares = load_shares($BASE . '/shares.json');
+        $shared = array_values($shares);
+        $out = [];
+        foreach (scandir($FILES) as $f) {
+            if ($f[0] === '.') continue;
+            $p = "$FILES/$f"; if (!is_file($p)) continue;
+            $out[] = ['name' => $f, 'size' => filesize($p), 'time' => filemtime($p), 'shared' => in_array($f, $shared)];
+        }
+        usort($out, fn($a,$b) => $b['time'] - $a['time']);
+        echo json_encode(['files' => $out, 'used' => dir_size($FILES)]);
+        exit;
+    }
+}
 // 登录/退出
 if (isset($_POST['login'])) {
     if ($PASS_HASH && password_verify($_POST['password'] ?? '', $PASS_HASH)) {
