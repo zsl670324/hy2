@@ -45,6 +45,15 @@ if (authed()) {
         }
         header('Content-Type: application/json'); echo json_encode(['ok' => $done]); exit;
     }
+    // 修改密码
+    if (isset($_POST['chgpass'])) {
+        $cur = $_POST['cur'] ?? ''; $new = $_POST['new'] ?? ''; $new2 = $_POST['new2'] ?? '';
+        if (!password_verify($cur, $PASS_HASH)) $msg = '当前密码错误';
+        elseif (strlen($new) < 6) $msg = '新密码至少 6 位';
+        elseif ($new !== $new2) $msg = '两次新密码不一致';
+        elseif (file_put_contents($HASH_FILE, password_hash($new, PASSWORD_DEFAULT)) !== false) $msg = '密码已修改，下次登录用新密码';
+        else $msg = '保存失败';
+    }
     // 删除
     if (isset($_POST['del'])) {
         $f = $FILES . '/' . safe_name($_POST['del']);
@@ -100,7 +109,16 @@ a{color:var(--accent);text-decoration:none;font-weight:600}
 <button class="btn" name="login" value="1" style="width:100%">登录</button></form></div>
 <?php else: ?>
 <div class="top"><div><h1>huxiao 网盘</h1><p class="sub">已用 <?=human($used)?> · <?=count($list)?> 个文件 · Altare 波特兰</p></div>
-<a href="?logout=1">退出</a></div>
+<span><a href="#" onclick="document.getElementById('chg').style.display='block';return false">修改密码</a> · <a href="?logout=1">退出</a></span></div>
+<?php if (!empty($msg)) echo '<p class="sub" style="color:var(--accent)">'.htmlspecialchars($msg).'</p>'; ?>
+<div class="card" id="chg" style="display:none;margin-bottom:20px">
+<form method="post">
+<input type="password" name="cur" placeholder="当前密码" autocomplete="current-password" required>
+<input type="password" name="new" placeholder="新密码（至少 6 位）" autocomplete="new-password" required>
+<input type="password" name="new2" placeholder="再输入一次新密码" autocomplete="new-password" required>
+<button class="btn" name="chgpass" value="1">确认修改</button>
+<button class="btn" type="button" style="background:none;color:var(--muted)" onclick="document.getElementById('chg').style.display='none'">取消</button>
+</form></div>
 <div class="card">
 <div class="drop" id="drop">点击选择文件，或拖到这里上传（单文件最大 512MB）</div>
 <input type="file" id="picker" multiple hidden>
