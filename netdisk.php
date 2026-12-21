@@ -202,7 +202,7 @@ a{color:var(--accent);text-decoration:none;font-weight:600}
 <?php if (!empty($err)) echo '<p class="err">'.htmlspecialchars($err).'</p>'; ?>
 <form method="post"><input type="password" name="password" placeholder="密码" autofocus autocomplete="current-password">
 <button class="btn" name="login" value="1" style="width:100%">登录</button></form>
-<p style="text-align:center;margin-top:18px"><a href="https://raw.githubusercontent.com/zsl670324/hy2/main/huxiao-netdisk.apk" download>📱 下载安卓 App（虎啸网盘）</a></p>
+<p style="text-align:center;margin-top:18px"><a href="https://huxiao.lxi.be/huxiao-netdisk.apk" download>📱 下载安卓 App（虎啸网盘）</a></p>
 </div>
 <?php else: ?>
 <div class="top"><div><h1>☁️ 虎啸网盘</h1><p class="sub">已用 <?=human($used)?> · <?=count($list)?> 个文件 · Altare 波特兰</p></div>
