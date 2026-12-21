@@ -21,7 +21,18 @@ if (isset($_POST['login'])) {
 }
 if (isset($_GET['logout'])) { session_destroy(); header('Location: ./'); exit; }
 
-if (authed()) {
+// 分享链接（免登录下载）
+$SHARES_FILE = $BASE . '/shares.json';
+function load_shares($f) { return json_decode(@file_get_contents($f), true) ?: []; }
+if (isset($_GET['share'])) {
+    $shares = load_shares($SHARES_FILE);
+    $tok = $_GET['share'];
+    if (isset($shares[$tok])) {
+        $_GET['dl'] = $shares[$tok]; $share_dl = true; // 仅本次下载，不授予登录
+    } else { http_response_code(404); exit('分享链接无效或已取消'); }
+}
+
+if (authed() || !empty($share_dl)) {
     // 下载（支持 Range 断点续传）
     if (isset($_GET['dl'])) {
         $f = $FILES . '/' . safe_name($_GET['dl']);
@@ -41,6 +52,23 @@ if (authed()) {
         $fp = fopen($f, 'rb'); fseek($fp, $start); $left = $end - $start + 1;
         while ($left > 0 && !feof($fp)) { $buf = fread($fp, min(1048576, $left)); echo $buf; flush(); $left -= strlen($buf); }
         fclose($fp); exit;
+    }
+    // 生成/取消分享链接
+    if (isset($_POST['share_new']) && authed()) {
+        $shares = load_shares($SHARES_FILE);
+        $name = safe_name($_POST['share_new']);
+        $tok = array_search($name, $shares, true);
+        if (!$tok) { $tok = bin2hex(random_bytes(12)); $shares[$tok] = $name; file_put_contents($SHARES_FILE, json_encode($shares)); }
+        header('Content-Type: application/json');
+        $proto = (!empty($_SERVER['HTTPS']) || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
+        echo json_encode(['url' => $proto . '://' . $_SERVER['HTTP_HOST'] . strtok($_SERVER['REQUEST_URI'], '?') . '?share=' . $tok]);
+        exit;
+    }
+    if (isset($_POST['share_del']) && authed()) {
+        $shares = load_shares($SHARES_FILE);
+        $tok = array_search(safe_name($_POST['share_del']), $shares, true);
+        if ($tok) { unset($shares[$tok]); file_put_contents($SHARES_FILE, json_encode($shares)); }
+        header('Location: ./'); exit;
     }
     // 分片上传（不限大小，可断点续传）
     $CHUNKS = $BASE . '/chunks';
@@ -91,6 +119,7 @@ if (authed()) {
     }
 }
 $list = [];
+$shared_names = authed() ? array_values(load_shares($SHARES_FILE)) : [];
 if (authed()) {
     foreach (scandir($FILES) as $f) {
         if ($f[0] === '.') continue;
@@ -158,7 +187,9 @@ a{color:var(--accent);text-decoration:none;font-weight:600}
 <?php foreach ($list as $f): ?><tr>
 <td><a href="?dl=<?=urlencode($f['name'])?>"><?=htmlspecialchars($f['name'])?></a></td>
 <td><?=human($f['size'])?></td><td><?=date('Y-m-d H:i',$f['time'])?></td>
-<td><form method="post" onsubmit="return confirm('删除这个文件？')"><button class="del" name="del" value="<?=htmlspecialchars($f['name'])?>">删除</button></form></td>
+<td style="white-space:nowrap"><button class="del" style="color:var(--accent)" onclick="shareFile('<?=htmlspecialchars(addslashes($f['name']))?>')">分享</button>
+<?php if (in_array($f['name'], $shared_names)): ?><form method="post" style="display:inline" onsubmit="return confirm('取消这个文件的分享链接？')"><button class="del" name="share_del" value="<?=htmlspecialchars($f['name'])?>">取消分享</button></form><?php endif; ?>
+<form method="post" style="display:inline" onsubmit="return confirm('删除这个文件？')"><button class="del" name="del" value="<?=htmlspecialchars($f['name'])?>">删除</button></form></td>
 </tr><?php endforeach; ?></table><?php endif; ?>
 </div>
 <script>
@@ -166,6 +197,14 @@ const drop=document.getElementById('drop'),picker=document.getElementById('picke
 drop.onclick=()=>picker.click();
 picker.onchange=()=>upload(picker.files);
 ['dragover','dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.toggle('over',e==='dragover');if(e==='drop')upload(ev.dataTransfer.files);}));
+async function shareFile(name){
+  const fd=new FormData();fd.append('share_new',name);
+  const r=await fetch('./',{method:'POST',body:fd});
+  const j=await r.json();
+  try{await navigator.clipboard.writeText(j.url);alert('分享链接已复制：\n'+j.url);}
+  catch(e){prompt('复制分享链接：',j.url);}
+  setTimeout(()=>location.reload(),600);
+}
 const CHUNK=5*1024*1024;
 async function upload(files){
   for(const f of files) await uploadOne(f);
