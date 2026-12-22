@@ -1485,14 +1485,20 @@ public class MainActivity extends Activity {
                         c.drawLine(9*u,10*u,9*u,10.1f*u,p); c.drawLine(15*u,10*u,15*u,10.1f*u,p);
                         path.moveTo(9*u,15*u); path.quadTo(12*u,17.5f*u,15*u,15*u); c.drawPath(path,p);
                         break;
-                    case "gear":
-                        c.drawCircle(12*u,12*u,3.2f*u,p);
+                    case "gear": {
+                        p.setStyle(android.graphics.Paint.Style.FILL);
                         for (int i = 0; i < 8; i++) {
-                            double a = i * Math.PI / 4;
-                            c.drawLine((float)(12*u+6*u*Math.cos(a)),(float)(12*u+6*u*Math.sin(a)),
-                                       (float)(12*u+8.5f*u*Math.cos(a)),(float)(12*u+8.5f*u*Math.sin(a)),p);
+                            c.save();
+                            c.rotate(i * 45, 12*u, 12*u);
+                            c.drawRoundRect(10.4f*u, 2.6f*u, 13.6f*u, 7*u, 1.2f*u, 1.2f*u, p);
+                            c.restore();
                         }
+                        c.drawCircle(12*u, 12*u, 6.4f*u, p);
+                        p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
+                        c.drawCircle(12*u, 12*u, 2.8f*u, p);
+                        p.setXfermode(null);
                         break;
+                    }
                 }
             }
             public void setAlpha(int a) {}
@@ -1550,7 +1556,7 @@ public class MainActivity extends Activity {
         LinearLayout account = new LinearLayout(this);
         account.setOrientation(LinearLayout.VERTICAL);
         account.setBackground(round(cCard(), 20));
-        account.setPadding(dp(18), dp(16), dp(18), dp(16));
+        account.setPadding(dp(18), dp(14), dp(18), dp(14));
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1562,6 +1568,12 @@ public class MainActivity extends Activity {
         ImageView avIcon = new ImageView(this);
         avIcon.setImageResource(R.drawable.logo);
         avIcon.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        avIcon.setClipToOutline(true);
+        avIcon.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            public void getOutline(android.view.View v, android.graphics.Outline o) {
+                o.setOval(0, 0, v.getWidth(), v.getHeight());
+            }
+        });
         FrameLayout.LayoutParams avLp = new FrameLayout.LayoutParams(dp(52), dp(52));
         avLp.gravity = Gravity.CENTER;
         avatar.addView(avIcon, avLp);
@@ -1673,14 +1685,14 @@ public class MainActivity extends Activity {
                 }, "取消", null, true));
         settingsBox.addView(logoutCard, loLp);
 
-        TextView footer = tv("虎啸网盘 v2.7", 12, cMuted(), false);
+        TextView footer = tv("虎啸网盘 v3.0", 12, cMuted(), false);
         footer.setGravity(Gravity.CENTER);
-        footer.setPadding(0, dp(28), 0, dp(8));
+        footer.setPadding(0, dp(20), 0, dp(40));
         settingsBox.addView(footer);
     }
     void addSettingGroup(String titleText) {
         TextView t = tv(titleText, 13, cMuted(), true);
-        t.setPadding(dp(4), dp(20), 0, dp(8));
+        t.setPadding(dp(4), dp(16), 0, dp(6));
         settingsBox.addView(t);
     }
     LinearLayout settingCard() {
@@ -1702,7 +1714,7 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16), dp(8), dp(16), dp(8));
-        row.setMinimumHeight(dp(60));
+        row.setMinimumHeight(dp(56));
         FrameLayout iconBox = new FrameLayout(this);
         iconBox.setBackground(round(dark ? 0xFF232B4A : 0xFFE3E9FF, 10));
         ImageView iv = new ImageView(this);
