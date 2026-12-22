@@ -1,0 +1,17 @@
+plugins { id "com.android.application" }
+android {
+    namespace "cc.huxiao.netdisk"
+    compileSdk 34
+    defaultConfig {
+        applicationId "cc.huxiao.netdisk"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+    buildTypes { release { minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation "com.github.styropyr0:Prismal:v1.0.9"
+}
