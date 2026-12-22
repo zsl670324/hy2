@@ -213,7 +213,7 @@ public class MainActivity extends Activity {
         root.setPadding(dp(16), dp(28), dp(16), dp(110));
         scroll.addView(root);
 
-        title = tv("☁️ 虎啸网盘", 30, cText(), true);
+        title = tv("虎啸网盘", 30, cText(), true);
         root.addView(title);
         subtitle = tv("Altare · 私有云盘", 14, cMuted(), false);
         subtitle.setPadding(0, dp(4), 0, dp(14));
@@ -562,7 +562,7 @@ public class MainActivity extends Activity {
             navIcons[i].setImageDrawable(navIcon(i, mode == i ? cAccent() : cMuted()));
         }
         // per-tab headers
-        String[] tabTitles = {"☁️ 虎啸网盘", "图片", "传输", "设置"};
+        String[] tabTitles = {"虎啸网盘", "图片", "传输", "设置"};
         title.setText(tabTitles[mode]);
         title.setVisibility(mode == 3 ? View.GONE : View.VISIBLE);
         subtitle.setVisibility(mode == 0 ? View.VISIBLE : View.GONE);
@@ -1560,8 +1560,9 @@ public class MainActivity extends Activity {
         avBg.setCornerRadius(dp(999));
         avatar.setBackground(avBg);
         ImageView avIcon = new ImageView(this);
-        avIcon.setImageDrawable(lineIcon("cloud", Color.WHITE));
-        FrameLayout.LayoutParams avLp = new FrameLayout.LayoutParams(dp(30), dp(30));
+        avIcon.setImageResource(R.drawable.logo);
+        avIcon.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        FrameLayout.LayoutParams avLp = new FrameLayout.LayoutParams(dp(52), dp(52));
         avLp.gravity = Gravity.CENTER;
         avatar.addView(avIcon, avLp);
         topRow.addView(avatar, new LinearLayout.LayoutParams(dp(52), dp(52)));
