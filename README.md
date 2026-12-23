@@ -107,3 +107,22 @@ bash <(curl -fsSL https://raw.githubusercontent.com/zsl670324/hy2/main/install-n
 安装后访问 `http://服务器IP:8080/`，未登录主页可下载安卓 App。
 
 安卓 App：`huxiao-netdisk.apk`（液态玻璃界面、传输中心、多选批量、图片/视频/文本预览、深色模式）。App 内 设置 → 自定义服务器 可填自己的网盘地址。
+
+## IKEv2 + URnetwork 家宽链式
+
+手机 → IKEv2（自建服务器）→ URnetwork 出口（美国/英国），出口 IP 显示 UR 家宽池。
+
+先在 ur.io/app/proxies 创建免费 HTTPS proxy（选 United States 或 United Kingdom），复制 URL。
+
+全新安装（IKEv2 + 链式一起装）：
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/zsl670324/hy2/main/setup-ikev2-ur.sh) --domain vpn.example.com --ur-proxy '粘贴UR代理URL'
+```
+
+已有 IKEv2，只加链式（不覆盖账号证书，自动识别客户端网段）：
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/zsl670324/hy2/main/setup-ikev2-ur.sh) --ur-proxy '粘贴UR代理URL' --chain-only
+```
+
+刷新出口 IP：ur.io 后台删旧代理建新代理（换国家或抽真家宽），用新 URL 重跑 --chain-only。
+注意：TCP 走 UR，UDP 直连；防火墙放行 UDP 500/4500；免费档不保证真家宽。
