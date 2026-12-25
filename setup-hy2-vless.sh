@@ -188,8 +188,10 @@ masquerade:
     rewriteHost: true
 
 bandwidth:
-  up: 1 gbps
-  down: 1 gbps
+  up: 200 mbps
+  down: 200 mbps
+
+ignoreClientBandwidth: false
 EOF
 chown -R hysteria:hysteria /etc/hysteria
 chmod 640 /etc/hysteria/config.yaml "$KEY_FILE"
