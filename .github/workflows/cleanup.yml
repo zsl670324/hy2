@@ -1,0 +1,32 @@
+name: cleanup-netdisk
+"on": workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove netdisk files
+        run: |
+          set -e
+          rm -rf netdisk-android netdisk-ios netdisk-app netdisk install-netdisk.sh netdisk.php .github/workflows/build-ios.yml
+          find . -path ./.git -prune -o -iname '*netdisk*' -print
+          python3 - <<'PY'
+          import re
+          p='README.md'
+          s=open(p,encoding='utf-8').read()
+          s2=re.sub(r'\n## [^\n]*虎啸网盘.*?(?=\n## )','\n',s,flags=re.S)
+          print('readme changed:', s!=s2)
+          open(p,'w',encoding='utf-8').write(s2)
+          PY
+          echo '--- remaining netdisk refs ---'
+          grep -rni 'netdisk\|虎啸网盘' --exclude-dir=.git --exclude=cleanup.yml . || echo none
+          rm -f .github/workflows/cleanup.yml
+          rmdir .github/workflows .github 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "清理虎啸网盘文件（已迁移至 huxiao-netdisk 仓库）"
+          git push
