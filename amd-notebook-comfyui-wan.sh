@@ -8,7 +8,8 @@ python3 -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 pip install -q modelscope
 
 echo "== 克隆 ComfyUI (魔搭镜像) =="
-[ -d ComfyUI ] || git clone https://www.modelscope.cn/studios/comfyui/ComfyUI.git || git clone https://ghfast.top/https://github.com/comfyanonymous/ComfyUI.git
+git config --global http.version HTTP/1.1
+[ -d ComfyUI ] || git clone https://github.com/comfyanonymous/ComfyUI.git
 cd ComfyUI
 pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
 
