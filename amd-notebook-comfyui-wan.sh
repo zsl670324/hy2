@@ -8,7 +8,7 @@ rocm-smi || true
 python3 -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else '')"
 
 echo "== 克隆 ComfyUI =="
-[ -d ComfyUI ] || git clone https://github.com/comfyanonymous/ComfyUI.git
+[ -d ComfyUI ] || git clone https://ghfast.top/https://github.com/comfyanonymous/ComfyUI.git || git clone https://gh-proxy.com/https://github.com/comfyanonymous/ComfyUI.git || git clone https://github.com/comfyanonymous/ComfyUI.git
 cd ComfyUI
 pip install -r requirements.txt
 
@@ -17,12 +17,12 @@ mkdir -p models/diffusion_models models/text_encoders models/vae models/loras
 # 高噪+低噪 fp8 (Comfy-Org 官方打包)
 for f in wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors; do
   [ -f models/diffusion_models/$f ] || wget -O models/diffusion_models/$f \
-    https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/$f
+    https://hf-mirror.com/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/$f
 done
 [ -f models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors ] || wget -O models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors \
-  https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors
+  https://hf-mirror.com/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors
 [ -f models/vae/wan_2.1_vae.safetensors ] || wget -O models/vae/wan_2.1_vae.safetensors \
-  https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors
+  https://hf-mirror.com/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors
 
 echo "== 启动 ComfyUI =="
 echo "浏览器打开 Notebook 转发的 8188 端口"
