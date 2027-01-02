@@ -760,7 +760,7 @@ generate_config() {
                 listen: "::",
                 listen_port: $port,
                 users: [{ name: "game", password: $pwd }],
-                ignore_client_bandwidth: true,
+                ignore_client_bandwidth: false,
                 obfs: { type: "salamander", password: $obfs },
                 tls: { enabled: true, alpn: ["h3"], certificate_path: $cert, key_path: $key }
             }],
